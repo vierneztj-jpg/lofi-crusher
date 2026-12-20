@@ -1,0 +1,36 @@
+name: Build Windows VST3
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Descargar el codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar (descarga JUCE)
+        run: cmake -B build -DCMAKE_BUILD_TYPE=Release
+
+      - name: Compilar
+        run: cmake --build build --config Release --parallel
+
+      - name: Juntar los archivos finales
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $vst3 = Get-ChildItem -Path build -Recurse -Directory -Filter "*.vst3" | Select-Object -First 1
+          if (-not $vst3) { throw "No se encontro el archivo .vst3" }
+          Copy-Item -Recurse -Path $vst3.FullName -Destination dist
+          $exe = Get-ChildItem -Path build -Recurse -File -Filter "LoFi Crusher.exe" | Select-Object -First 1
+          if ($exe) { Copy-Item -Path $exe.FullName -Destination dist }
+          Get-ChildItem dist
+
+      - name: Subir resultado
+        uses: actions/upload-artifact@v4
+        with:
+          name: LoFiCrusher-Windows
+          path: dist
